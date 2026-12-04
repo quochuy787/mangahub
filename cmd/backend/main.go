@@ -1,0 +1,51 @@
+// Command backend runs the MangaHub HTTP API.
+package main
+
+import (
+	"log"
+	"net/http"
+	"os"
+	"time"
+
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
+
+	"mangahub/internal/api"
+	pb "mangahub/proto"
+)
+
+func env(key, fallback string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return fallback
+}
+
+func main() {
+	secret := os.Getenv("JWT_SECRET")
+	if len(secret) < 16 {
+		log.Fatal("set JWT_SECRET to at least 16 characters")
+	}
+	db, err := api.OpenDB(env("BACKEND_DB", "backend.db"))
+	if err != nil {
+		log.Fatalf("open database: %v", err)
+	}
+	defer db.Close()
+
+	// NewClient does not block: the backend can start while the catalog is down.
+	conn, err := grpc.NewClient(env("CATALOG_ADDR", "127.0.0.1:9092"),
+		grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		log.Fatalf("catalog client: %v", err)
+	}
+	defer conn.Close()
+
+	s := &api.Server{DB: db, Catalog: pb.NewCatalogClient(conn), Secret: []byte(secret), Timeout: 2 * time.Second}
+	srv := &http.Server{
+		Addr:              env("HTTP_ADDR", "127.0.0.1:8080"),
+		Handler:           s.Router(),
+		ReadHeaderTimeout: 5 * time.Second,
+	}
+	log.Printf("backend HTTP listening on %s", srv.Addr)
+	log.Fatal(srv.ListenAndServe())
+}

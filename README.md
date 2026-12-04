@@ -12,10 +12,11 @@ Prerequisites: Go 1.25+, protoc.
 ## Run
 
     go test ./...
-    go run ./cmd/catalog     # gRPC on 127.0.0.1:9092
+    go run ./cmd/catalog     # terminal 1: gRPC on 127.0.0.1:9092
+    JWT_SECRET=<16+ chars> go run ./cmd/backend   # terminal 2: HTTP on 127.0.0.1:8080
 
 Settings are read from environment variables (see .env.example; the file is not loaded automatically).
 
 ## Known limitations
-- Only the catalog service is implemented so far.
+- TCP, UDP, WebSocket and the TUI are not implemented yet.
 - Seed chapter counts and statuses are approximate demo data.

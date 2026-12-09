@@ -13,6 +13,7 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 
 	"mangahub/internal/catalog"
+	"mangahub/internal/udpnotify"
 	pb "mangahub/proto"
 )
 
@@ -42,7 +43,16 @@ func TestAPI(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	h := (&Server{DB: db, Catalog: pb.NewCatalogClient(conn), Secret: []byte("test-secret"), Timeout: time.Second}).Router()
+	srv := &Server{DB: db, Catalog: pb.NewCatalogClient(conn), Secret: []byte("test-secret"),
+		Timeout: time.Second, AdminToken: "admin-secret"}
+	srv.UDP = udpnotify.New(srv.VerifyToken, time.Hour)
+	uconn, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer uconn.Close()
+	go srv.UDP.Serve(uconn)
+	h := srv.Router()
 
 	call := func(method, path, token, body string, want int) map[string]any {
 		t.Helper()
@@ -84,6 +94,47 @@ func TestAPI(t *testing.T) {
 	call("PUT", path, bob, `{"current_chapter":1}`, 404)
 	if items := call("GET", "/api/library", bob, "", 200)["items"].([]any); len(items) != 0 {
 		t.Fatal("bob can see alice's library")
+	}
+
+	// Admin release: protected, validated, and it alerts UDP subscribers.
+	rel := "/api/admin/manga/one-piece/release"
+	adminCall := func(token, body string, want int) map[string]any {
+		t.Helper()
+		req := httptest.NewRequest("POST", rel, strings.NewReader(body))
+		if token != "" {
+			req.Header.Set("X-Admin-Token", token)
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, req)
+		if w.Code != want {
+			t.Fatalf("release: got %d want %d: %s", w.Code, want, w.Body)
+		}
+		var out map[string]any
+		json.Unmarshal(w.Body.Bytes(), &out)
+		return out
+	}
+	adminCall("", "", 403)
+	adminCall("wrong", "", 403)
+	adminCall("admin-secret", `{"chapter":5}`, 400)
+
+	sub, err := net.DialUDP("udp", nil, uconn.LocalAddr().(*net.UDPAddr))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sub.Close()
+	sub.Write([]byte(`{"type":"subscribe","token":"` + alice + `"}`))
+	buf := make([]byte, 2048)
+	sub.SetReadDeadline(time.Now().Add(time.Second))
+	if _, err := sub.Read(buf); err != nil {
+		t.Fatal("no subscribe ack:", err)
+	}
+	if out := adminCall("admin-secret", "", 200); out["notified"] != float64(1) {
+		t.Fatalf("notified = %v", out["notified"])
+	}
+	sub.SetReadDeadline(time.Now().Add(time.Second))
+	n, err := sub.Read(buf)
+	if err != nil || !strings.Contains(string(buf[:n]), `"new_chapter"`) {
+		t.Fatalf("no alert: %q %v", buf[:n], err)
 	}
 
 	g.Stop() // catalog down: bounded 503, not a hang

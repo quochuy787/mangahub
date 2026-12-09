@@ -17,7 +17,11 @@ func main() {
 	if tcp == "" {
 		tcp = "127.0.0.1:9090"
 	}
-	if err := tui.Run(url, tcp); err != nil {
+	udp := os.Getenv("UDP_ADDR")
+	if udp == "" {
+		udp = "127.0.0.1:9091"
+	}
+	if err := tui.Run(url, tcp, udp); err != nil {
 		log.Fatal(err)
 	}
 }

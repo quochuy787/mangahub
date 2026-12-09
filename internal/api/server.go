@@ -13,16 +13,19 @@ import (
 	"google.golang.org/grpc/status"
 
 	"mangahub/internal/tcpsync"
+	"mangahub/internal/udpnotify"
 	pb "mangahub/proto"
 )
 
 // Server holds the dependencies of the HTTP handlers.
 type Server struct {
-	DB      *sql.DB
-	Catalog pb.CatalogClient
-	Secret  []byte
-	Timeout time.Duration // deadline for each gRPC call
-	Sync    *tcpsync.Hub  // optional: nil disables live sync
+	UDP        *udpnotify.Hub // optional: nil disables UDP alerts
+	AdminToken string         // empty disables the admin endpoint
+	DB         *sql.DB
+	Catalog    pb.CatalogClient
+	Secret     []byte
+	Timeout    time.Duration // deadline for each gRPC call
+	Sync       *tcpsync.Hub  // optional: nil disables live sync
 }
 
 // VerifyToken lets other listeners authenticate with the same JWT.
@@ -37,6 +40,8 @@ func (s *Server) Router() *gin.Engine {
 	r.POST("/api/auth/login", s.login)
 	r.GET("/api/manga", s.searchManga)
 	r.GET("/api/manga/:id", s.getManga)
+
+	r.POST("/api/admin/manga/:id/release", s.requireAdmin, s.release)
 
 	lib := r.Group("/api/library", s.requireAuth)
 	lib.GET("", s.listLibrary)

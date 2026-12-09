@@ -13,11 +13,19 @@ Prerequisites: Go 1.25+, protoc.
 
     go test ./...
     go run ./cmd/catalog     # terminal 1: gRPC on 127.0.0.1:9092
-    JWT_SECRET=<16+ chars> go run ./cmd/backend   # terminal 2: HTTP on 127.0.0.1:8080
+    JWT_SECRET=<16+ chars> go run ./cmd/backend   # terminal 2: HTTP 8080, TCP 9090, UDP 9091 (add ADMIN_TOKEN=<secret> for releases)
     go run ./cmd/tui       # terminal 3: terminal UI
 
 Settings are read from environment variables (see .env.example; the file is not loaded automatically).
 
 ## Known limitations
-- UDP and WebSocket are not implemented yet.
+- WebSocket is not implemented yet.
+- UDP alerts are best-effort: a lost datagram is not retried. Subscriptions expire after 90 s without renewal (the TUI renews every 30 s).
+- The admin release endpoint uses a shared ADMIN_TOKEN, not per-user roles.
 - Seed chapter counts and statuses are approximate demo data.
+
+## Demo: release a chapter (UDP alert)
+
+    curl -X POST http://127.0.0.1:8080/api/admin/manga/one-piece/release -H "X-Admin-Token: <ADMIN_TOKEN>"
+
+Subscribed TUIs (F4, then s) show the alert. Add `-d '{"chapter":1200}'` to choose the number.

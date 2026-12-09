@@ -13,6 +13,7 @@ import (
 
 	"mangahub/internal/api"
 	"mangahub/internal/tcpsync"
+	"mangahub/internal/udpnotify"
 	pb "mangahub/proto"
 )
 
@@ -50,6 +51,22 @@ func main() {
 	}
 	go func() { log.Fatalf("tcp: %v", s.Sync.Serve(lis)) }()
 	log.Printf("backend TCP sync listening on %s", lis.Addr())
+
+	s.AdminToken = os.Getenv("ADMIN_TOKEN")
+	if s.AdminToken == "" {
+		log.Print("ADMIN_TOKEN not set: chapter release endpoint is disabled")
+	}
+	s.UDP = udpnotify.New(s.VerifyToken, 90*time.Second)
+	uaddr, err := net.ResolveUDPAddr("udp", env("UDP_ADDR", "127.0.0.1:9091"))
+	if err != nil {
+		log.Fatalf("udp address: %v", err)
+	}
+	uconn, err := net.ListenUDP("udp", uaddr)
+	if err != nil {
+		log.Fatalf("udp listen: %v", err)
+	}
+	go func() { log.Fatalf("udp: %v", s.UDP.Serve(uconn)) }()
+	log.Printf("backend UDP alerts listening on %s", uconn.LocalAddr())
 
 	srv := &http.Server{
 		Addr:              env("HTTP_ADDR", "127.0.0.1:8080"),

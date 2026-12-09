@@ -10,7 +10,7 @@ import (
 	"github.com/rivo/tview"
 )
 
-const hints = "F1 Help  F2 Browse  F3 Library  Tab Next field  Ctrl+Q Quit"
+const hints = "F1 Help  F2 Browse  F3 Library  F4 Alerts  Tab Next field  Ctrl+Q Quit"
 
 var statuses = []string{"plan-to-read", "reading", "completed"}
 
@@ -20,8 +20,11 @@ type ui struct {
 	pages  *tview.Pages
 	status *tview.TextView
 
-	tcpAddr string
-	session string // TCP session ID, so the server skips our own events
+	tcpAddr    string
+	udpAddr    string
+	notifyView *tview.TextView
+	notif      *notifier
+	session    string // TCP session ID, so the server skips our own events
 
 	search  *tview.InputField
 	results *tview.List
@@ -58,9 +61,10 @@ func (u *ui) async(work func(token string) error, done func()) {
 func (u *ui) say(msg string) { u.status.SetText(msg + "[-]  |  " + hints) }
 
 // Run starts the terminal application.
-func Run(baseURL, tcpAddr string) error {
+func Run(baseURL, tcpAddr, udpAddr string) error {
 	u := &ui{
 		tcpAddr: tcpAddr,
+		udpAddr: udpAddr,
 		app:     tview.NewApplication(),
 		api:     newClient(baseURL),
 		pages:   tview.NewPages(),
@@ -70,6 +74,7 @@ func Run(baseURL, tcpAddr string) error {
 	u.pages.AddPage("login", u.loginPage(), true, true)
 	u.pages.AddPage("browse", u.browsePage(), true, false)
 	u.pages.AddPage("library", u.libraryPage(), true, false)
+	u.pages.AddPage("notify", u.notifyPage(), true, false)
 	u.pages.AddPage("help", u.helpPage(), true, false)
 	u.say("Please log in")
 
@@ -88,6 +93,11 @@ func Run(baseURL, tcpAddr string) error {
 		case tcell.KeyF3:
 			if u.api.token != "" {
 				u.showLibrary()
+			}
+		case tcell.KeyF4:
+			if u.api.token != "" {
+				u.pages.SwitchToPage("notify")
+				u.app.SetFocus(u.notifyView)
 			}
 		default:
 			return ev
@@ -296,6 +306,7 @@ func (u *ui) helpPage() tview.Primitive {
 	help := tview.NewTextView().SetText(`F2  Browse and search. Type a title, press Enter. Tab moves to the list.
     Enter on a manga adds it to your library.
 F3  My Library. Enter on a manga updates chapter and status.
+F4  Alerts. Press s to subscribe to new-chapter alerts, u to unsubscribe.
 Ctrl+Q  Quit.
 
 Server: ` + u.api.base)

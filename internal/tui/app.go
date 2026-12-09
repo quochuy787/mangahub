@@ -20,6 +20,9 @@ type ui struct {
 	pages  *tview.Pages
 	status *tview.TextView
 
+	tcpAddr string
+	session string // TCP session ID, so the server skips our own events
+
 	search  *tview.InputField
 	results *tview.List
 	details *tview.TextView
@@ -55,13 +58,14 @@ func (u *ui) async(work func(token string) error, done func()) {
 func (u *ui) say(msg string) { u.status.SetText(msg + "[-]  |  " + hints) }
 
 // Run starts the terminal application.
-func Run(baseURL string) error {
+func Run(baseURL, tcpAddr string) error {
 	u := &ui{
-		app:    tview.NewApplication(),
-		api:    newClient(baseURL),
-		pages:  tview.NewPages(),
-		status: tview.NewTextView().SetDynamicColors(true),
-		titles: map[string]string{},
+		tcpAddr: tcpAddr,
+		app:     tview.NewApplication(),
+		api:     newClient(baseURL),
+		pages:   tview.NewPages(),
+		status:  tview.NewTextView().SetDynamicColors(true),
+		titles:  map[string]string{},
 	}
 	u.pages.AddPage("login", u.loginPage(), true, true)
 	u.pages.AddPage("browse", u.browsePage(), true, false)
@@ -115,7 +119,11 @@ func (u *ui) loginPage() tview.Primitive {
 		u.async(func(string) error {
 			return u.api.do("POST", "/api/auth/login", "", in, &out)
 		}, func() {
+			if u.api.token != "" {
+				return // already logged in; do not start a second sync loop
+			}
 			u.api.token = out.Token
+			go u.syncLoop(out.Token)
 			u.showBrowse()
 		})
 	})
@@ -276,8 +284,9 @@ func (u *ui) editEntry(i int) {
 		}
 		_, status := u.form.GetFormItemByLabel("Status").(*tview.DropDown).GetCurrentOption()
 		in := map[string]any{"current_chapter": chapter, "status": status}
+		session := u.session
 		u.async(func(token string) error {
-			return u.api.do("PUT", "/api/library/"+url.PathEscape(e.MangaID)+"/progress", token, in, nil)
+			return u.api.do("PUT", "/api/library/"+url.PathEscape(e.MangaID)+"/progress", token, in, nil, session)
 		}, u.showLibrary)
 	})
 	u.app.SetFocus(u.form)

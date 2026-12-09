@@ -3,6 +3,7 @@ package main
 
 import (
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"time"
@@ -11,6 +12,7 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 
 	"mangahub/internal/api"
+	"mangahub/internal/tcpsync"
 	pb "mangahub/proto"
 )
 
@@ -41,6 +43,14 @@ func main() {
 	defer conn.Close()
 
 	s := &api.Server{DB: db, Catalog: pb.NewCatalogClient(conn), Secret: []byte(secret), Timeout: 2 * time.Second}
+	s.Sync = tcpsync.New(s.VerifyToken)
+	lis, err := net.Listen("tcp", env("TCP_ADDR", "127.0.0.1:9090"))
+	if err != nil {
+		log.Fatalf("tcp listen: %v", err)
+	}
+	go func() { log.Fatalf("tcp: %v", s.Sync.Serve(lis)) }()
+	log.Printf("backend TCP sync listening on %s", lis.Addr())
+
 	srv := &http.Server{
 		Addr:              env("HTTP_ADDR", "127.0.0.1:8080"),
 		Handler:           s.Router(),

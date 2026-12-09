@@ -6,6 +6,8 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+
+	"mangahub/internal/tcpsync"
 )
 
 type entry struct {
@@ -108,6 +110,12 @@ func (s *Server) updateProgress(c *gin.Context) {
 		internalError(c, err)
 		return
 	}
-	// Next step: publish the TCP progress event here, after the write succeeded.
+	// Publish only after the write succeeded.
+	if s.Sync != nil {
+		s.Sync.Publish(c.GetInt64("userID"), c.GetHeader("X-Session-ID"), tcpsync.Message{
+			Type: "progress_updated", MangaID: id, Chapter: e.CurrentChapter,
+			Status: e.Status, Version: e.Version,
+		})
+	}
 	c.JSON(http.StatusOK, e)
 }

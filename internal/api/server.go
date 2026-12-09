@@ -12,6 +12,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"mangahub/internal/tcpsync"
 	pb "mangahub/proto"
 )
 
@@ -21,7 +22,11 @@ type Server struct {
 	Catalog pb.CatalogClient
 	Secret  []byte
 	Timeout time.Duration // deadline for each gRPC call
+	Sync    *tcpsync.Hub  // optional: nil disables live sync
 }
+
+// VerifyToken lets other listeners authenticate with the same JWT.
+func (s *Server) VerifyToken(token string) (int64, error) { return s.userID(token) }
 
 // Router builds the HTTP routes.
 func (s *Server) Router() *gin.Engine {

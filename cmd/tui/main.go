@@ -13,7 +13,11 @@ func main() {
 	if url == "" {
 		url = "http://127.0.0.1:8080"
 	}
-	if err := tui.Run(url); err != nil {
+	tcp := os.Getenv("TCP_ADDR")
+	if tcp == "" {
+		tcp = "127.0.0.1:9090"
+	}
+	if err := tui.Run(url, tcp); err != nil {
 		log.Fatal(err)
 	}
 }

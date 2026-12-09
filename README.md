@@ -19,5 +19,5 @@ Prerequisites: Go 1.25+, protoc.
 Settings are read from environment variables (see .env.example; the file is not loaded automatically).
 
 ## Known limitations
-- TCP, UDP and WebSocket are not implemented yet.
+- UDP and WebSocket are not implemented yet.
 - Seed chapter counts and statuses are approximate demo data.

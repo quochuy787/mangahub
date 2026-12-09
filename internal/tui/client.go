@@ -41,7 +41,7 @@ func newClient(base string) *client {
 }
 
 // do sends a JSON request. token is passed in so goroutines never read shared state.
-func (c *client) do(method, path, token string, in, out any) error {
+func (c *client) do(method, path, token string, in, out any, session ...string) error {
 	var body io.Reader
 	if in != nil {
 		raw, err := json.Marshal(in)
@@ -57,6 +57,9 @@ func (c *client) do(method, path, token string, in, out any) error {
 	req.Header.Set("Content-Type", "application/json")
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	if len(session) > 0 {
+		req.Header.Set("X-Session-ID", session[0])
 	}
 	res, err := c.http.Do(req)
 	if err != nil {

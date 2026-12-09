@@ -10,7 +10,7 @@ import (
 	"github.com/rivo/tview"
 )
 
-const hints = "F1 Help  F2 Browse  F3 Library  F4 Alerts  Tab Next field  Ctrl+Q Quit"
+const hints = "F1 Help  F2 Browse  F3 Library  F4 Alerts  F5 Chat  Tab Next field  Ctrl+Q Quit"
 
 var statuses = []string{"plan-to-read", "reading", "completed"}
 
@@ -24,7 +24,14 @@ type ui struct {
 	udpAddr    string
 	notifyView *tview.TextView
 	notif      *notifier
-	session    string // TCP session ID, so the server skips our own events
+
+	chat        *chatConn
+	chatStarted bool
+	chatRoom    string // UI goroutine only
+	roomField   *tview.InputField
+	msgField    *tview.InputField
+	chatView    *tview.TextView
+	session     string // TCP session ID, so the server skips our own events
 
 	search  *tview.InputField
 	results *tview.List
@@ -65,6 +72,7 @@ func Run(baseURL, tcpAddr, udpAddr string) error {
 	u := &ui{
 		tcpAddr: tcpAddr,
 		udpAddr: udpAddr,
+		chat:    &chatConn{},
 		app:     tview.NewApplication(),
 		api:     newClient(baseURL),
 		pages:   tview.NewPages(),
@@ -75,6 +83,7 @@ func Run(baseURL, tcpAddr, udpAddr string) error {
 	u.pages.AddPage("browse", u.browsePage(), true, false)
 	u.pages.AddPage("library", u.libraryPage(), true, false)
 	u.pages.AddPage("notify", u.notifyPage(), true, false)
+	u.pages.AddPage("chat", u.chatPage(), true, false)
 	u.pages.AddPage("help", u.helpPage(), true, false)
 	u.say("Please log in")
 
@@ -98,6 +107,10 @@ func Run(baseURL, tcpAddr, udpAddr string) error {
 			if u.api.token != "" {
 				u.pages.SwitchToPage("notify")
 				u.app.SetFocus(u.notifyView)
+			}
+		case tcell.KeyF5:
+			if u.api.token != "" {
+				u.showChat()
 			}
 		default:
 			return ev
@@ -307,6 +320,7 @@ func (u *ui) helpPage() tview.Primitive {
     Enter on a manga adds it to your library.
 F3  My Library. Enter on a manga updates chapter and status.
 F4  Alerts. Press s to subscribe to new-chapter alerts, u to unsubscribe.
+F5  Discussion. Enter a room name and press Enter, Tab to the message box, Enter sends.
 Ctrl+Q  Quit.
 
 Server: ` + u.api.base)

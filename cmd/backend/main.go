@@ -14,6 +14,7 @@ import (
 	"mangahub/internal/api"
 	"mangahub/internal/tcpsync"
 	"mangahub/internal/udpnotify"
+	"mangahub/internal/ws"
 	pb "mangahub/proto"
 )
 
@@ -52,6 +53,7 @@ func main() {
 	go func() { log.Fatalf("tcp: %v", s.Sync.Serve(lis)) }()
 	log.Printf("backend TCP sync listening on %s", lis.Addr())
 
+	s.Chat = ws.New()
 	s.AdminToken = os.Getenv("ADMIN_TOKEN")
 	if s.AdminToken == "" {
 		log.Print("ADMIN_TOKEN not set: chapter release endpoint is disabled")

@@ -14,11 +14,13 @@ import (
 
 	"mangahub/internal/tcpsync"
 	"mangahub/internal/udpnotify"
+	"mangahub/internal/ws"
 	pb "mangahub/proto"
 )
 
 // Server holds the dependencies of the HTTP handlers.
 type Server struct {
+	Chat       *ws.Hub        // optional: nil disables chat
 	UDP        *udpnotify.Hub // optional: nil disables UDP alerts
 	AdminToken string         // empty disables the admin endpoint
 	DB         *sql.DB
@@ -42,6 +44,8 @@ func (s *Server) Router() *gin.Engine {
 	r.GET("/api/manga/:id", s.getManga)
 
 	r.POST("/api/admin/manga/:id/release", s.requireAdmin, s.release)
+
+	r.GET("/ws", s.requireAuth, s.chat)
 
 	lib := r.Group("/api/library", s.requireAuth)
 	lib.GET("", s.listLibrary)

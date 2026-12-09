@@ -19,7 +19,7 @@ Prerequisites: Go 1.25+, protoc.
 Settings are read from environment variables (see .env.example; the file is not loaded automatically).
 
 ## Known limitations
-- WebSocket is not implemented yet.
+- Chat history is not stored: only messages sent while connected are shown.
 - UDP alerts are best-effort: a lost datagram is not retried. Subscriptions expire after 90 s without renewal (the TUI renews every 30 s).
 - The admin release endpoint uses a shared ADMIN_TOKEN, not per-user roles.
 - Seed chapter counts and statuses are approximate demo data.

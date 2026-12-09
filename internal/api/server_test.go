@@ -78,6 +78,8 @@ func TestAPI(t *testing.T) {
 	alice, bob := login("alice"), login("bob")
 	call("POST", "/api/auth/login", "", `{"username":"alice","password":"wrongpass"}`, 401)
 	call("GET", "/api/library", "", "", 401)
+	call("GET", "/ws", "", "", 401)
+	call("GET", "/ws", "", "", 401)
 	call("GET", "/api/manga?q=piece", "", "", 200)
 	call("GET", "/api/manga/nope", "", "", 404)
 
